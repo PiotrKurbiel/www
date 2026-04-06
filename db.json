@@ -1,0 +1,23 @@
+{
+  "osoby": [
+    {
+      "imie": "Lee",
+      "nazwisko": "Sang-hyeok",
+      "stanowisko": "Midlaner",
+      "id": "1"
+    },
+    {
+      "imie": "Robert",
+      "nazwisko": "Lewandowski",
+      "stanowisko": "Piłkarz",
+      "id": "2"
+    },
+    {
+      "imie": "Andrzej",
+      "nazwisko": "Kmicic",
+      "stanowisko": "Project Team Leader of Jasna Góra defence",
+      "id": "ODq4KrYhdFo"
+    }
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
+}

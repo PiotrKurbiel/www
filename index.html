@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prołdzekt</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #333; }
+        .buttons-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        button { padding: 10px 15px; font-size: 14px; cursor: pointer; border: none; border-radius: 5px; background-color: #0056b3; color: white; transition: 0.2s; }
+        button:hover { background-color: #004494; }
+        button.clear-btn { background-color: #6c757d; }
+        button.error-btn { background-color: #dc3545; }
+        #output { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; min-height: 250px; white-space: pre-wrap; font-family: monospace; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <h2>Lokalne API: Baza Pracowników</h2>
+
+    <div class="buttons-container">
+        <button onclick="testGET()">1. GET (Pokaż wszystkich)</button>
+        <button onclick="testPOST()">2. POST (Dodaj pracownika)</button>
+        <button onclick="testPUT()">3. PUT (Edytuj ostatnio dodaną osobę)</button>
+        <button onclick="testDELETE()">4. DELETE (Zwolnij pracownika)</button>
+        <button class="error-btn" onclick="testError()">5. Test 404</button>
+        <button class="clear-btn" onclick="clearOutput()">Wyczyść ekran</button>
+    </div>
+    <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+        <input type="text" id="inputImie" placeholder="Imię" style="padding: 8px;">
+        <input type="text" id="inputNazwisko" placeholder="Nazwisko" style="padding: 8px;">
+        <input type="text" id="inputStanowisko" placeholder="Stanowisko" style="padding: 8px;">
+    </div>
+
+    <pre id="output">Czekam na akcję...</pre>
+
+    <script>
+        //Wrapper Fetch
+        async function apiRequest(url, method = 'GET', data = null) {
+            const options = { method: method, headers: {} };
+            if (data) {                                                     //Content-Type tylko dla POST i PUT
+                options.headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(data);
+            }
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) throw new Error(`Błąd HTTP! Status: ${response.status}`);
+                return await response.json();
+            } catch (error) {
+                throw error; 
+            }
+        }
+
+        const API_BASE_URL = 'http://localhost:3000/osoby';
+        const outputElement = document.getElementById('output');
+        let ostatnieId = null; // Zapisujemy ID ostatniej osoby
+
+        function printToScreen(text) { outputElement.textContent = text; }
+
+        async function testGET() {
+            printToScreen('Pobieram bazę...');
+            try {
+                const result = await apiRequest(API_BASE_URL, 'GET');
+                printToScreen(`--- WYNIK GET ---\nLiczba osób: ${result.length}\n\n${JSON.stringify(result, null, 2)}`);
+            } catch (error) { printToScreen(`Błąd: ${error.message}`); }
+        }
+
+        async function testPOST() {
+            const pobraneImie = document.getElementById('inputImie').value;
+            const pobraneNazwisko = document.getElementById('inputNazwisko').value;
+            const pobraneStanowisko = document.getElementById('inputStanowisko').value;
+
+            if (!pobraneImie || !pobraneNazwisko || !pobraneStanowisko) {
+                return printToScreen('Błąd: Wypełnij najpierw wszystkie 3 pola formularza!');
+            }
+
+            printToScreen('Wysyłam nową osobę z formularza...');
+            
+            const nowaOsoba = { 
+                imie: pobraneImie, 
+                nazwisko: pobraneNazwisko, 
+                stanowisko: pobraneStanowisko 
+            };
+
+            try {
+                const result = await apiRequest(API_BASE_URL, 'POST', nowaOsoba);
+                ostatnieId = result.id;
+                printToScreen(`--- WYNIK POST ---\nUtworzono pracownika! Serwer nadał ID: ${ostatnieId}\n\n${JSON.stringify(result, null, 2)}`);
+            } catch (error) { 
+                printToScreen(`Błąd: ${error.message}`); 
+            }
+        }
+
+        async function testPUT() {
+            if (!ostatnieId) return printToScreen('Najpierw użyj POST (ostatnieid = null)');
+
+            const pobraneImie = document.getElementById('inputImie').value;
+            const pobraneNazwisko = document.getElementById('inputNazwisko').value;
+            const pobraneStanowisko = document.getElementById('inputStanowisko').value;
+
+            if (!pobraneImie || !pobraneNazwisko || !pobraneStanowisko) {
+                return printToScreen('Błąd: Wypełnij formularz nowymi danymi do aktualizacji!');
+            }
+
+            printToScreen(`Aktualizuję pracownika o ID: ${ostatnieId}...`);
+            
+            const noweDane = { 
+                imie: pobraneImie, 
+                nazwisko: pobraneNazwisko, 
+                stanowisko: pobraneStanowisko 
+            };
+
+            try {
+                const result = await apiRequest(`${API_BASE_URL}/${ostatnieId}`, 'PUT', noweDane);
+                printToScreen(`--- WYNIK PUT ---\nZaktualizowano dane!\n\n${JSON.stringify(result, null, 2)}`);   
+            } catch (error) { 
+                printToScreen(`Błąd: ${error.message}`); 
+            }
+        }
+
+        async function testDELETE() {
+            if (!ostatnieId) return printToScreen('Brak pracownika do usunięcia (ostatnieid = null)');
+            printToScreen(`Zwalniam pracownika o ID: ${ostatnieId}...`);
+            try {
+                await apiRequest(`${API_BASE_URL}/${ostatnieId}`, 'DELETE');
+                printToScreen(`--- WYNIK DELETE ---\nPracownik o ID: ${ostatnieId} został usunięty z bazy.`);
+                ostatnieId = null;
+            } catch (error) { printToScreen(`Błąd: ${error.message}`); }
+        }
+
+        async function testError() {
+            printToScreen('Szukam nieistniejącego adresu...');
+            try {
+                await apiRequest(`${API_BASE_URL}/streng_geheim`, 'GET');
+            } catch (error) {
+                printToScreen(`--- TEST BŁĘDU ---\nNasz wrapper złapał błąd\nTreść: ${error.message}`);
+            }
+        }
+
+        function clearOutput() { printToScreen('Czekam na akcję...'); }
+    </script>
+</body>
+</html>
